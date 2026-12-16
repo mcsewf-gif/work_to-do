@@ -11,18 +11,21 @@
   <meta name="apple-mobile-web-app-title" content="工作备忘" />
   <meta name="theme-color" content="#f2f2f7" />
   
-  <!-- 内置 SVG App 图标 (无需额外上传图片文件) -->
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23007AFF'/%3E%3Cpath d='M52 92l24 24 52-52' fill='none' stroke='%23ffffff' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <!-- 内置 SVG App 图标 -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230051D5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M52 92l24 24 52-52' fill='none' stroke='%23ffffff' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- 引入 SortableJS 实现原生级跟手拖拽与平滑让位动画 -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 
   <style>
     :root {
       --bg-color: #f2f2f7;
       --card-bg: #ffffff;
       --primary: #007aff;
+      --primary-soft: rgba(0, 122, 255, 0.1);
       --text-main: #1c1c1e;
       --text-sub: #8e8e93;
-      --border-color: #e5e5ea;
-      --done-bg: #f9f9fb;
+      --separator: rgba(60, 60, 67, 0.12);
       --danger: #ff3b30;
       --success: #34c759;
     }
@@ -39,20 +42,20 @@
       background-color: var(--bg-color);
       color: var(--text-main);
       padding-top: env(safe-area-inset-top);
-      padding-bottom: calc(110px + env(safe-area-inset-bottom));
+      padding-bottom: calc(120px + env(safe-area-inset-bottom));
       overscroll-behavior-y: none;
     }
 
-    /* 顶部固定导航与搜索区 */
+    /* 顶部磨砂导航区 */
     header {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: rgba(242, 242, 247, 0.88);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      padding: 12px 16px 10px;
-      border-bottom: 0.5px solid rgba(0, 0, 0, 0.1);
+      background: rgba(242, 242, 247, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 12px 16px 12px;
+      border-bottom: 0.5px solid var(--separator);
     }
 
     .header-top {
@@ -63,10 +66,11 @@
     }
 
     h1 {
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 700;
       margin: 0;
-      letter-spacing: -0.5px;
+      letter-spacing: -0.6px;
+      color: #000;
     }
 
     .backup-btns {
@@ -75,18 +79,19 @@
     }
 
     .icon-btn {
-      background: #e5e5ea;
+      background: rgba(118, 118, 128, 0.12);
       border: none;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 13px;
       font-weight: 600;
-      color: var(--text-main);
+      color: var(--primary);
       cursor: pointer;
+      transition: background 0.15s;
     }
 
     .icon-btn:active {
-      opacity: 0.7;
+      background: rgba(118, 118, 128, 0.24);
     }
 
     /* 搜索框 */
@@ -101,15 +106,20 @@
       padding: 9px 32px 9px 34px;
       border-radius: 10px;
       border: none;
-      background-color: rgba(142, 142, 147, 0.16);
+      background-color: rgba(118, 118, 128, 0.12);
       font-size: 15px;
       color: var(--text-main);
       outline: none;
+      transition: background-color 0.2s;
+    }
+
+    .search-box input:focus {
+      background-color: rgba(118, 118, 128, 0.18);
     }
 
     .search-icon {
       position: absolute;
-      left: 10px;
+      left: 11px;
       color: var(--text-sub);
       font-size: 14px;
       pointer-events: none;
@@ -117,95 +127,152 @@
 
     .clear-search {
       position: absolute;
-      right: 8px;
-      background: #c7c7cc;
+      right: 9px;
+      background: #8e8e93;
       color: #fff;
       border: none;
       border-radius: 50%;
-      width: 18px;
-      height: 18px;
-      font-size: 12px;
-      line-height: 18px;
+      width: 17px;
+      height: 17px;
+      font-size: 11px;
+      line-height: 17px;
       text-align: center;
       padding: 0;
       display: none;
       cursor: pointer;
     }
 
-    /* 列表容器 */
+    /* 主列表区域 */
     main {
-      padding: 12px 16px;
+      padding: 14px 16px;
       max-width: 680px;
       margin: 0 auto;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px 6px;
+      margin-top: 18px;
+    }
+
+    .section-header:first-child {
+      margin-top: 2px;
     }
 
     .section-title {
       font-size: 13px;
       font-weight: 600;
       color: var(--text-sub);
-      margin: 16px 4px 8px;
-      display: flex;
-      justify-content: space-between;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
     }
 
-    .section-title:first-child {
-      margin-top: 4px;
+    .section-badge {
+      background: rgba(118, 118, 128, 0.14);
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 10px;
     }
 
+    /* iOS 分组卡片容器 */
     .task-list {
       list-style: none;
       padding: 0;
       margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      background: var(--card-bg);
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+      overflow: hidden;
     }
 
-    /* 单条待办卡片 */
+    .task-list:empty {
+      display: none;
+    }
+
+    /* 单条待办行 */
     .task-item {
+      position: relative;
       background: var(--card-bg);
-      border-radius: 12px;
-      padding: 12px;
+      padding: 13px 14px;
       display: flex;
       align-items: center;
       gap: 12px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s;
       user-select: none;
       -webkit-user-select: none;
+      transition: background-color 0.2s ease;
+    }
+
+    /* 优雅的 iOS 缩进分割线 */
+    .task-item:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 48px;
+      right: 0;
+      height: 0.5px;
+      background-color: var(--separator);
     }
 
     .task-item.completed {
-      background: var(--done-bg);
-      opacity: 0.78;
+      background: #fafafa;
     }
 
-    .task-item.dragging {
-      opacity: 0.92;
+    /* SortableJS 拖拽视觉状态：占位虚影 + 浮起卡片 */
+    .sortable-ghost {
+      opacity: 0.35;
+      background: var(--primary-soft) !important;
+    }
+
+    .sortable-chosen {
+      background: #ffffff !important;
+    }
+
+    .sortable-drag {
+      opacity: 0.98 !important;
+      border-radius: 14px !important;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
       transform: scale(1.02);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-      z-index: 50;
-      background: #ffffff;
+      z-index: 999;
     }
 
-    /* 勾选框 */
+    .sortable-drag::after {
+      display: none !important;
+    }
+
+    /* 勾选动画反馈 */
+    .task-item.completing-anim {
+      opacity: 0.3;
+      transform: translateY(8px);
+      transition: all 0.25s ease;
+    }
+
+    /* 圆形勾选框 */
     .checkbox-wrapper {
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 4px;
+      padding: 2px;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     .checkbox {
-      width: 22px;
-      height: 22px;
+      width: 23px;
+      height: 23px;
       border-radius: 50%;
       border: 2px solid #c7c7cc;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.2s;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .checkbox-wrapper:active .checkbox {
+      transform: scale(0.88);
     }
 
     .task-item.completed .checkbox {
@@ -218,7 +285,7 @@
       width: 5px;
       height: 10px;
       border: solid white;
-      border-width: 0 2px 2px 0;
+      border-width: 0 2.2px 2.2px 0;
       transform: rotate(45deg);
       margin-bottom: 2px;
       display: none;
@@ -228,7 +295,7 @@
       display: block;
     }
 
-    /* 任务文本与日期 */
+    /* 任务文本与日期标签 */
     .task-content {
       flex: 1;
       min-width: 0;
@@ -236,8 +303,10 @@
 
     .task-text {
       font-size: 16px;
+      font-weight: 400;
       line-height: 1.4;
       word-break: break-word;
+      color: var(--text-main);
       margin-bottom: 4px;
     }
 
@@ -251,84 +320,106 @@
       color: var(--text-sub);
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      align-items: center;
+      gap: 6px;
     }
 
-    .badge-done {
-      color: var(--success);
+    .date-pill {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(142, 142, 147, 0.1);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .date-pill.done {
+      background: rgba(52, 199, 89, 0.12);
+      color: #248a3d;
       font-weight: 500;
     }
 
-    /* 操作与拖拽手柄 */
+    /* 右侧删除与拖拽手柄 */
     .task-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
+      flex-shrink: 0;
     }
 
     .delete-btn {
       background: none;
       border: none;
       color: #c7c7cc;
-      font-size: 18px;
-      padding: 6px;
+      font-size: 16px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
     }
 
     .delete-btn:active {
+      background: rgba(255, 59, 48, 0.1);
       color: var(--danger);
     }
 
     .drag-handle {
-      color: #c7c7cc;
-      font-size: 20px;
-      padding: 6px 4px;
+      color: #aeaeb2;
+      width: 32px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: grab;
       touch-action: none;
     }
 
     .drag-handle:active {
       color: var(--primary);
+      cursor: grabbing;
     }
 
-    /* 底部固定添加栏：采用两行自适应布局，确保日期与添加按钮完整显示 */
+    /* 底部固定添加栏 */
     .add-bar {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-top: 0.5px solid rgba(0, 0, 0, 0.12);
-      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 0.5px solid var(--separator);
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 8px;
       z-index: 100;
     }
 
-    .add-bar-top {
-      display: flex;
-      width: 100%;
-    }
-
     .add-bar input[type="text"] {
       width: 100%;
-      padding: 10px 12px;
+      padding: 10px 13px;
       border-radius: 10px;
-      border: 1px solid var(--border-color);
+      border: 1px solid rgba(0, 0, 0, 0.08);
       font-size: 16px;
       outline: none;
-      background: #f9f9fb;
+      background: #f2f2f7;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .add-bar input[type="text"]:focus {
+      background: #ffffff;
+      border-color: var(--primary);
     }
 
     .add-bar-bottom {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      width: 100%;
+      gap: 10px;
     }
 
     .date-group {
@@ -340,6 +431,7 @@
 
     .date-label {
       font-size: 13px;
+      font-weight: 500;
       color: var(--text-sub);
       white-space: nowrap;
     }
@@ -349,10 +441,10 @@
       min-width: 148px;
       padding: 8px 10px;
       border-radius: 10px;
-      border: 1px solid var(--border-color);
+      border: 1px solid rgba(0, 0, 0, 0.08);
       font-size: 14px;
       color: var(--text-main);
-      background: #f9f9fb;
+      background: #f2f2f7;
       outline: none;
     }
 
@@ -361,23 +453,27 @@
       color: white;
       border: none;
       border-radius: 10px;
-      padding: 9px 18px;
+      padding: 9px 20px;
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 122, 255, 0.25);
     }
 
     .add-btn:active {
-      opacity: 0.8;
+      transform: scale(0.97);
+      opacity: 0.9;
     }
 
-    .empty-tip {
+    .empty-card {
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 14px;
       text-align: center;
       color: var(--text-sub);
       font-size: 14px;
-      padding: 24px 0;
+      padding: 22px 16px;
     }
   </style>
 </head>
@@ -400,23 +496,23 @@
   </header>
 
   <main>
-    <div class="section-title">
-      <span>进行中</span>
-      <span id="pendingCount">0</span>
+    <div class="section-header">
+      <span class="section-title">进行中</span>
+      <span class="section-badge" id="pendingCount">0</span>
     </div>
     <ul class="task-list" id="pendingList"></ul>
+    <div class="empty-card" id="pendingEmpty" style="display:none;">暂无待办工作，在下方添加一条吧</div>
 
-    <div class="section-title" style="margin-top: 24px;">
-      <span>已完成（自动置底）</span>
-      <span id="completedCount">0</span>
+    <div class="section-header" style="margin-top: 24px;">
+      <span class="section-title">已完成（自动置底）</span>
+      <span class="section-badge" id="completedCount">0</span>
     </div>
     <ul class="task-list" id="completedList"></ul>
+    <div class="empty-card" id="completedEmpty" style="display:none;">暂无已完成记录</div>
   </main>
 
   <div class="add-bar">
-    <div class="add-bar-top">
-      <input type="text" id="newTaskInput" placeholder="输入新的工作待办..." onkeypress="if(event.key==='Enter') addTask()" />
-    </div>
+    <input type="text" id="newTaskInput" placeholder="输入新的工作待办..." onkeypress="if(event.key==='Enter') addTask()" />
     <div class="add-bar-bottom">
       <div class="date-group">
         <span class="date-label">日期：</span>
@@ -427,26 +523,24 @@
   </div>
 
   <script>
-    // 获取本地 YYYY-MM-DD 格式日期
     function getTodayStr() {
       const now = new Date();
       const offset = now.getTimezoneOffset() * 60000;
       return new Date(now - offset).toISOString().split('T')[0];
     }
 
-    // 初始化日期选择器为今天
     document.getElementById('newTaskDate').value = getTodayStr();
 
-    // 状态管理
     const STORAGE_KEY = 'work_todo_pwa_v1';
     let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let searchQuery = '';
+    let pendingSortable = null;
+    let completedSortable = null;
 
     function saveTasks() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
     }
 
-    // 添加新任务
     function addTask() {
       const input = document.getElementById('newTaskInput');
       const dateInput = document.getElementById('newTaskDate');
@@ -461,43 +555,54 @@
         completedDate: null
       };
 
-      // 新任务插在未完成列表的最前面
       tasks.unshift(newTask);
       saveTasks();
       input.value = '';
       render();
     }
 
-    // 切换完成状态
-    function toggleTask(id) {
+    function toggleTask(id, rowEl) {
       const index = tasks.findIndex(t => t.id === id);
       if (index === -1) return;
 
-      const task = tasks[index];
-      task.completed = !task.completed;
-      task.completedDate = task.completed ? getTodayStr() : null;
-
-      // 从原位置移除
-      tasks.splice(index, 1);
-
-      if (task.completed) {
-        // 勾选完成：放到整个数组最末尾（即已完成列表最底部）
-        tasks.push(task);
-      } else {
-        // 取消勾选：放回未完成列表的末尾（已完成列表之前）
-        const firstCompletedIdx = tasks.findIndex(t => t.completed);
-        if (firstCompletedIdx === -1) {
-          tasks.push(task);
-        } else {
-          tasks.splice(firstCompletedIdx, 0, task);
-        }
+      if (rowEl) {
+        rowEl.classList.add('completing-anim');
       }
 
-      saveTasks();
-      render();
+      setTimeout(() => {
+        const task = tasks[index];
+        task.completed = !task.completed;
+        task.completedDate = task.completed ? getTodayStr() : null;
+
+        tasks.splice(index, 1);
+
+        if (task.completed) {
+          tasks.push(task);
+        } else {
+          const firstCompletedIdx = tasks.findIndex(t => t.completed);
+          if (firstCompletedIdx === -1) {
+            tasks.push(task);
+          } else {
+            tasks.splice(firstCompletedIdx, 0, task);
+          }
+        }
+
+        saveTasks();
+        render();
+      }, 180);
     }
 
-    // 删除任务
+    function editTaskText(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      const updated = prompt('修改待办内容：', task.text);
+      if (updated !== null && updated.trim() !== '') {
+        task.text = updated.trim();
+        saveTasks();
+        render();
+      }
+    }
+
     function deleteTask(id) {
       if (!confirm('确定删除这条记录吗？')) return;
       tasks = tasks.filter(t => t.id !== id);
@@ -505,7 +610,6 @@
       render();
     }
 
-    // 搜索过滤
     function handleSearch() {
       const input = document.getElementById('searchInput');
       searchQuery = input.value.trim().toLowerCase();
@@ -518,10 +622,12 @@
       handleSearch();
     }
 
-    // 渲染界面
     function render() {
       const pendingList = document.getElementById('pendingList');
       const completedList = document.getElementById('completedList');
+      const pendingEmpty = document.getElementById('pendingEmpty');
+      const completedEmpty = document.getElementById('completedEmpty');
+
       pendingList.innerHTML = '';
       completedList.innerHTML = '';
 
@@ -540,30 +646,35 @@
       document.getElementById('completedCount').textContent = completedTasks.length;
 
       if (pendingTasks.length === 0) {
-        pendingList.innerHTML = `<div class="empty-tip">${searchQuery ? '未找到匹配的进行中任务' : '暂无待办工作，在下方添加一条吧'}</div>`;
+        pendingEmpty.style.display = 'block';
+        pendingEmpty.textContent = searchQuery ? '未找到匹配的进行中任务' : '暂无待办工作，在下方添加一条吧';
       } else {
+        pendingEmpty.style.display = 'none';
         pendingTasks.forEach(task => pendingList.appendChild(createTaskElement(task)));
       }
 
       if (completedTasks.length === 0) {
-        completedList.innerHTML = `<div class="empty-tip">${searchQuery ? '未找到匹配的已完成记录' : '暂无已完成记录'}</div>`;
+        completedEmpty.style.display = 'block';
+        completedEmpty.textContent = searchQuery ? '未找到匹配的已完成记录' : '暂无已完成记录';
       } else {
+        completedEmpty.style.display = 'none';
         completedTasks.forEach(task => completedList.appendChild(createTaskElement(task)));
       }
+
+      initSortables();
     }
 
-    // 创建单条 DOM 元素
     function createTaskElement(task) {
       const li = document.createElement('li');
       li.className = `task-item ${task.completed ? 'completed' : ''}`;
       li.dataset.id = task.id;
 
       const dateHtml = task.completed
-        ? `<span>建立: ${task.createdDate}</span><span class="badge-done">✓ 完成于: ${task.completedDate}</span>`
-        : `<span>日期: ${task.createdDate}</span>`;
+        ? `<span class="date-pill">建: ${task.createdDate}</span><span class="date-pill done">✓ 完: ${task.completedDate}</span>`
+        : `<span class="date-pill">日期: ${task.createdDate}</span>`;
 
       li.innerHTML = `
-        <div class="checkbox-wrapper" onclick="toggleTask('${task.id}')">
+        <div class="checkbox-wrapper">
           <div class="checkbox"></div>
         </div>
         <div class="task-content">
@@ -571,64 +682,59 @@
           <div class="task-dates">${dateHtml}</div>
         </div>
         <div class="task-actions">
-          <button class="delete-btn" onclick="deleteTask('${task.id}')" title="删除">✕</button>
-          ${!searchQuery ? '<div class="drag-handle" title="上下拖动排序">≡</div>' : ''}
+          <button class="delete-btn" title="删除">✕</button>
+          ${!searchQuery ? `
+            <div class="drag-handle" title="按住上下拖动">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="4" y1="8" x2="20" y2="8"></line>
+                <line x1="4" y1="16" x2="20" y2="16"></line>
+              </svg>
+            </div>` : ''}
         </div>
       `;
 
-      // 绑定移动端触摸拖拽事件
-      const handle = li.querySelector('.drag-handle');
-      if (handle) {
-        initTouchDrag(handle, li);
-      }
+      li.querySelector('.checkbox-wrapper').addEventListener('click', () => toggleTask(task.id, li));
+      li.querySelector('.task-text').addEventListener('click', () => editTaskText(task.id));
+      li.querySelector('.delete-btn').addEventListener('click', () => deleteTask(task.id));
 
       return li;
     }
 
-    // 防 XSS 转义
-    function escapeHtml(str) {
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
-    }
+    // 初始化丝滑物理拖拽引擎
+    function initSortables() {
+      if (pendingSortable) pendingSortable.destroy();
+      if (completedSortable) completedSortable.destroy();
 
-    // 移动端与桌面端通用 Pointer 拖拽排序逻辑
-    function initTouchDrag(handle, item) {
-      handle.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        const list = item.parentElement;
-        item.classList.add('dragging');
-        handle.setPointerCapture(e.pointerId);
+      if (searchQuery || typeof Sortable === 'undefined') return;
 
-        const onPointerMove = (moveEvent) => {
-          const clientY = moveEvent.clientY;
-          const siblings = [...list.querySelectorAll('.task-item:not(.dragging)')];
-          
-          const nextSibling = siblings.find(sibling => {
-            const rect = sibling.getBoundingClientRect();
-            return clientY < rect.top + rect.height / 2;
-          });
-
-          if (nextSibling) {
-            list.insertBefore(item, nextSibling);
-          } else {
-            list.appendChild(item);
-          }
-        };
-
-        const onPointerUp = () => {
-          item.classList.remove('dragging');
-          handle.removeEventListener('pointermove', onPointerMove);
-          handle.removeEventListener('pointerup', onPointerUp);
+      const options = {
+        animation: 200,
+        easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
+        handle: '.drag-handle',
+        ghostClass: 'sortable-ghost',
+        chosenClass: 'sortable-chosen',
+        dragClass: 'sortable-drag',
+        forceFallback: true, // 开启平滑自定义跟随效果，避开 Safari 原生拖拽卡顿
+        fallbackTolerance: 3,
+        onStart: () => {
+          if (navigator.vibrate) navigator.vibrate(15);
+        },
+        onEnd: () => {
           syncOrderFromDOM();
-        };
+        }
+      };
 
-        handle.addEventListener('pointermove', onPointerMove);
-        handle.addEventListener('pointerup', onPointerUp);
-      });
+      const pendingEl = document.getElementById('pendingList');
+      const completedEl = document.getElementById('completedList');
+
+      if (pendingEl.children.length > 0) {
+        pendingSortable = new Sortable(pendingEl, options);
+      }
+      if (completedEl.children.length > 0) {
+        completedSortable = new Sortable(completedEl, options);
+      }
     }
 
-    // 拖拽结束后同步更新数组顺序
     function syncOrderFromDOM() {
       const pendingIds = [...document.querySelectorAll('#pendingList .task-item')].map(el => el.dataset.id);
       const completedIds = [...document.querySelectorAll('#completedList .task-item')].map(el => el.dataset.id);
@@ -639,7 +745,12 @@
       saveTasks();
     }
 
-    // 导出 JSON 备份
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
     function exportData() {
       const dataStr = JSON.stringify(tasks, null, 2);
       const blob = new Blob([dataStr], { type: 'application/json' });
@@ -651,7 +762,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // 导入 JSON 备份
     function importData(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -675,7 +785,6 @@
       event.target.value = '';
     }
 
-    // 首次渲染
     render();
   </script>
 </body>
