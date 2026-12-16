@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>工作待办与备忘</title>
+  
+  <!-- iOS PWA 核心配置 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="工作备忘" />
+  <meta name="theme-color" content="#f2f2f7" />
+  
+  <!-- 内置 SVG App 图标 (无需额外上传图片文件) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23007AFF'/%3E%3Cpath d='M52 92l24 24 52-52' fill='none' stroke='%23ffffff' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <style>
+    :root {
+      --bg-color: #f2f2f7;
+      --card-bg: #ffffff;
+      --primary: #007aff;
+      --text-main: #1c1c1e;
+      --text-sub: #8e8e93;
+      --border-color: #e5e5ea;
+      --done-bg: #f9f9fb;
+      --danger: #ff3b30;
+      --success: #34c759;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(90px + env(safe-area-inset-bottom));
+      overscroll-behavior-y: none;
+    }
+
+    /* 顶部固定导航与搜索区 */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(242, 242, 247, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 12px 16px 10px;
+      border-bottom: 0.5px solid rgba(0, 0, 0, 0.1);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.5px;
+    }
+
+    .backup-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: #e5e5ea;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      opacity: 0.7;
+    }
+
+    /* 搜索框 */
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 32px 9px 34px;
+      border-radius: 10px;
+      border: none;
+      background-color: rgba(142, 142, 147, 0.16);
+      font-size: 15px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-sub);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .clear-search {
+      position: absolute;
+      right: 8px;
+      background: #c7c7cc;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      font-size: 12px;
+      line-height: 18px;
+      text-align: center;
+      padding: 0;
+      display: none;
+      cursor: pointer;
+    }
+
+    /* 列表容器 */
+    main {
+      padding: 12px 16px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin: 16px 4px 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .section-title:first-child {
+      margin-top: 4px;
+    }
+
+    .task-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* 单条待办卡片 */
+    .task-item {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .task-item.completed {
+      background: var(--done-bg);
+      opacity: 0.78;
+    }
+
+    .task-item.dragging {
+      opacity: 0.92;
+      transform: scale(1.02);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+      z-index: 50;
+      background: #ffffff;
+    }
+
+    /* 勾选框 */
+    .checkbox-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      cursor: pointer;
+    }
+
+    .checkbox {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #c7c7cc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .task-item.completed .checkbox {
+      background-color: var(--success);
+      border-color: var(--success);
+    }
+
+    .checkbox::after {
+      content: "";
+      width: 5px;
+      height: 10px;
+      border: solid white;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      margin-bottom: 2px;
+      display: none;
+    }
+
+    .task-item.completed .checkbox::after {
+      display: block;
+    }
+
+    /* 任务文本与日期 */
+    .task-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-text {
+      font-size: 16px;
+      line-height: 1.4;
+      word-break: break-word;
+      margin-bottom: 4px;
+    }
+
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: var(--text-sub);
+    }
+
+    .task-dates {
+      font-size: 12px;
+      color: var(--text-sub);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge-done {
+      color: var(--success);
+      font-weight: 500;
+    }
+
+    /* 操作与拖拽手柄 */
+    .task-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #c7c7cc;
+      font-size: 18px;
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    .delete-btn:active {
+      color: var(--danger);
+    }
+
+    .drag-handle {
+      color: #c7c7cc;
+      font-size: 20px;
+      padding: 6px 4px;
+      cursor: grab;
+      touch-action: none; /* 关键：阻止拖拽手柄时的页面滚动 */
+    }
+
+    .drag-handle:active {
+      color: var(--primary);
+    }
+
+    /* 底部固定添加栏 */
+    .add-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 0.5px solid rgba(0, 0, 0, 0.12);
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .add-bar input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      font-size: 16px;
+      outline: none;
+      background: #f9f9fb;
+    }
+
+    .add-bar input[type="date"] {
+      padding: 9px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      font-size: 13px;
+      color: var(--text-main);
+      background: #f9f9fb;
+      width: 118px;
+    }
+
+    .add-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .add-btn:active {
+      opacity: 0.8;
+    }
+
+    .empty-tip {
+      text-align: center;
+      color: var(--text-sub);
+      font-size: 14px;
+      padding: 24px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <h1>工作备忘</h1>
+      <div class="backup-btns">
+        <button class="icon-btn" onclick="exportData()">导出备份</button>
+        <button class="icon-btn" onclick="document.getElementById('importFile').click()">导入</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+      </div>
+    </div>
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="搜索工作内容或日期 (如 2026-12-16)..." oninput="handleSearch()" />
+      <button class="clear-search" id="clearSearchBtn" onclick="clearSearch()">✕</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="section-title">
+      <span>进行中</span>
+      <span id="pendingCount">0</span>
+    </div>
+    <ul class="task-list" id="pendingList"></ul>
+
+    <div class="section-title" style="margin-top: 24px;">
+      <span>已完成（自动置底）</span>
+      <span id="completedCount">0</span>
+    </div>
+    <ul class="task-list" id="completedList"></ul>
+  </main>
+
+  <div class="add-bar">
+    <input type="text" id="newTaskInput" placeholder="输入新的工作待办..." onkeypress="if(event.key==='Enter') addTask()" />
+    <input type="date" id="newTaskDate" />
+    <button class="add-btn" onclick="addTask()">添加</button>
+  </div>
+
+  <script>
+    // 获取本地 YYYY-MM-DD 格式日期
+    function getTodayStr() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().split('T')[0];
+    }
+
+    // 初始化日期选择器为今天
+    document.getElementById('newTaskDate').value = getTodayStr();
+
+    // 状态管理
+    const STORAGE_KEY = 'work_todo_pwa_v1';
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let searchQuery = '';
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    // 添加新任务
+    function addTask() {
+      const input = document.getElementById('newTaskInput');
+      const dateInput = document.getElementById('newTaskDate');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const newTask = {
+        id: Date.now().toString(),
+        text: text,
+        createdDate: dateInput.value || getTodayStr(),
+        completed: false,
+        completedDate: null
+      };
+
+      // 新任务插在未完成列表的最前面
+      tasks.unshift(newTask);
+      saveTasks();
+      input.value = '';
+      render();
+    }
+
+    // 切换完成状态
+    function toggleTask(id) {
+      const index = tasks.findIndex(t => t.id === id);
+      if (index === -1) return;
+
+      const task = tasks[index];
+      task.completed = !task.completed;
+      task.completedDate = task.completed ? getTodayStr() : null;
+
+      // 从原位置移除
+      tasks.splice(index, 1);
+
+      if (task.completed) {
+        // 勾选完成：放到整个数组最末尾（即已完成列表最底部）
+        tasks.push(task);
+      } else {
+        // 取消勾选：放回未完成列表的末尾（已完成列表之前）
+        const firstCompletedIdx = tasks.findIndex(t => t.completed);
+        if (firstCompletedIdx === -1) {
+          tasks.push(task);
+        } else {
+          tasks.splice(firstCompletedIdx, 0, task);
+        }
+      }
+
+      saveTasks();
+      render();
+    }
+
+    // 删除任务
+    function deleteTask(id) {
+      if (!confirm('确定删除这条记录吗？')) return;
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      render();
+    }
+
+    // 搜索过滤
+    function handleSearch() {
+      const input = document.getElementById('searchInput');
+      searchQuery = input.value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').style.display = searchQuery ? 'block' : 'none';
+      render();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      handleSearch();
+    }
+
+    // 渲染界面
+    function render() {
+      const pendingList = document.getElementById('pendingList');
+      const completedList = document.getElementById('completedList');
+      pendingList.innerHTML = '';
+      completedList.innerHTML = '';
+
+      const filtered = tasks.filter(t => {
+        if (!searchQuery) return true;
+        const matchText = t.text.toLowerCase().includes(searchQuery);
+        const matchCreate = (t.createdDate || '').includes(searchQuery);
+        const matchDone = (t.completedDate || '').includes(searchQuery);
+        return matchText || matchCreate || matchDone;
+      });
+
+      const pendingTasks = filtered.filter(t => !t.completed);
+      const completedTasks = filtered.filter(t => t.completed);
+
+      document.getElementById('pendingCount').textContent = pendingTasks.length;
+      document.getElementById('completedCount').textContent = completedTasks.length;
+
+      if (pendingTasks.length === 0) {
+        pendingList.innerHTML = `<div class="empty-tip">${searchQuery ? '未找到匹配的进行中任务' : '暂无待办工作，在下方添加一条吧'}</div>`;
+      } else {
+        pendingTasks.forEach(task => pendingList.appendChild(createTaskElement(task)));
+      }
+
+      if (completedTasks.length === 0) {
+        completedList.innerHTML = `<div class="empty-tip">${searchQuery ? '未找到匹配的已完成记录' : '暂无已完成记录'}</div>`;
+      } else {
+        completedTasks.forEach(task => completedList.appendChild(createTaskElement(task)));
+      }
+    }
+
+    // 创建单条 DOM 元素
+    function createTaskElement(task) {
+      const li = document.createElement('li');
+      li.className = `task-item ${task.completed ? 'completed' : ''}`;
+      li.dataset.id = task.id;
+
+      const dateHtml = task.completed
+        ? `<span>建立: ${task.createdDate}</span><span class="badge-done">✓ 完成于: ${task.completedDate}</span>`
+        : `<span>日期: ${task.createdDate}</span>`;
+
+      li.innerHTML = `
+        <div class="checkbox-wrapper" onclick="toggleTask('${task.id}')">
+          <div class="checkbox"></div>
+        </div>
+        <div class="task-content">
+          <div class="task-text">${escapeHtml(task.text)}</div>
+          <div class="task-dates">${dateHtml}</div>
+        </div>
+        <div class="task-actions">
+          <button class="delete-btn" onclick="deleteTask('${task.id}')" title="删除">✕</button>
+          ${!searchQuery ? '<div class="drag-handle" title="上下拖动排序">≡</div>' : ''}
+        </div>
+      `;
+
+      // 绑定移动端触摸拖拽事件
+      const handle = li.querySelector('.drag-handle');
+      if (handle) {
+        initTouchDrag(handle, li);
+      }
+
+      return li;
+    }
+
+    // 防 XSS 转义
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // 移动端与桌面端通用 Pointer 拖拽排序逻辑
+    function initTouchDrag(handle, item) {
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const list = item.parentElement;
+        item.classList.add('dragging');
+        handle.setPointerCapture(e.pointerId);
+
+        const onPointerMove = (moveEvent) => {
+          const clientY = moveEvent.clientY;
+          const siblings = [...list.querySelectorAll('.task-item:not(.dragging)')];
+          
+          const nextSibling = siblings.find(sibling => {
+            const rect = sibling.getBoundingClientRect();
+            return clientY < rect.top + rect.height / 2;
+          });
+
+          if (nextSibling) {
+            list.insertBefore(item, nextSibling);
+          } else {
+            list.appendChild(item);
+          }
+        };
+
+        const onPointerUp = () => {
+          item.classList.remove('dragging');
+          handle.removeEventListener('pointermove', onPointerMove);
+          handle.removeEventListener('pointerup', onPointerUp);
+          syncOrderFromDOM();
+        };
+
+        handle.addEventListener('pointermove', onPointerMove);
+        handle.addEventListener('pointerup', onPointerUp);
+      });
+    }
+
+    // 拖拽结束后同步更新数组顺序
+    function syncOrderFromDOM() {
+      const pendingIds = [...document.querySelectorAll('#pendingList .task-item')].map(el => el.dataset.id);
+      const completedIds = [...document.querySelectorAll('#completedList .task-item')].map(el => el.dataset.id);
+      const allOrderedIds = [...pendingIds, ...completedIds];
+
+      const taskMap = new Map(tasks.map(t => [t.id, t]));
+      tasks = allOrderedIds.map(id => taskMap.get(id)).filter(Boolean);
+      saveTasks();
+    }
+
+    // 导出 JSON 备份
+    function exportData() {
+      const dataStr = JSON.stringify(tasks, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `work-todo-backup-${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 导入 JSON 备份
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            tasks = imported;
+            saveTasks();
+            render();
+            alert('备份恢复成功！');
+          } else {
+            alert('文件格式不正确');
+          }
+        } catch (err) {
+          alert('解析备份文件失败');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // 首次渲染
+    render();
+  </script>
+</body>
+</html>
